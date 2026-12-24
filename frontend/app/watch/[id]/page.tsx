@@ -145,15 +145,25 @@ export default function WatchPage() {
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-6 text-white lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         {video.videoKey ? (
-          <video
-            src={video.videoKey}
-            poster={video.thumbnailUrl ?? undefined}
-            controls
-            onTimeUpdate={(e) =>
-              setProgressSec(Math.floor(e.currentTarget.currentTime))
-            }
-            className="aspect-video w-full rounded-xl bg-black"
-          />
+          video.videoKey.includes("youtube.com/embed/") ? (
+            <iframe
+              src={video.videoKey}
+              title={video.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="aspect-video w-full rounded-xl border-0 bg-black"
+            />
+          ) : (
+            <video
+              src={video.videoKey}
+              poster={video.thumbnailUrl ?? undefined}
+              controls
+              onTimeUpdate={(e) =>
+                setProgressSec(Math.floor(e.currentTarget.currentTime))
+              }
+              className="aspect-video w-full rounded-xl bg-black"
+            />
+          )
         ) : (
           <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-zinc-900 text-zinc-400">
             No video file attached yet

@@ -1,7 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import multer from 'multer';
 import { Router } from 'express';
 import {
@@ -12,8 +10,6 @@ import {
   updateVideo,
 } from '../services/video.service';
 import { parsePositiveInt, parseVideoListQuery } from '../validators/video.validator';
-
-const execFileAsync = promisify(execFile);
 
 const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
@@ -36,6 +32,13 @@ const videoUploadFields = upload.fields([
   { name: 'video', maxCount: 1 },
   { name: 'thumbnail', maxCount: 1 },
 ]);
+
+function extractYouTubeId(url: string): string | null {
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+}
 
 export const videosRouter = Router();
 
@@ -67,49 +70,46 @@ videosRouter.get('/:id', async (req, res, next) => {
   }
 });
 
-// Import a video directly from a YouTube URL using yt-dlp
-videosRouter.post('/import-youtube', async (req, res, next) => {
+// Import a video directly from a YouTube URL as an embed (no yt-dlp needed)
+videosRouter.post('/import-youtube', async (req, res) => {
   try {
-    const { url, category, language } = req.body ?? {};
+    const { url, category, language, title: customTitle } = req.body ?? {};
     if (!url || typeof url !== 'string' || !/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(url.trim())) {
       res.status(400).json({ error: 'Please provide a valid YouTube URL.' });
       return;
     }
 
     const cleanUrl = url.trim();
-    const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const videoFileName = `yt-${unique}.mp4`;
-    const videoPath = path.join(uploadsDir, videoFileName);
+    const videoId = extractYouTubeId(cleanUrl);
+    if (!videoId) {
+      res.status(400).json({ error: 'Could not extract a YouTube video ID from that URL.' });
+      return;
+    }
 
-    // 1. Fetch video metadata (title, duration, thumbnail)
-    const { stdout: metaRaw } = await execFileAsync('yt-dlp', [
-      '--dump-json',
-      '--no-playlist',
-      cleanUrl,
-    ], { maxBuffer: 20 * 1024 * 1024 });
+    // Fetch real title & thumbnail via YouTube oEmbed (no API key or yt-dlp needed)
+    let title = customTitle ? String(customTitle).trim() : `YouTube Video (${videoId})`;
+    let thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
 
-    const meta = JSON.parse(metaRaw);
-    const title = String(meta.title || 'Imported Video').trim();
-    const durationSec = Math.max(1, Math.round(Number(meta.duration) || 60));
-    const thumbnailUrl = meta.thumbnail ? String(meta.thumbnail) : null;
+    try {
+      const oembedRes = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`
+      );
+      if (oembedRes.ok) {
+        const oembedData = (await oembedRes.json()) as { title?: string; thumbnail_url?: string };
+        if (oembedData.title && !customTitle) title = oembedData.title.trim();
+        if (oembedData.thumbnail_url) thumbnailUrl = oembedData.thumbnail_url;
+      }
+    } catch {
+      // Fallback to default title/thumbnail if oEmbed is unreachable
+    }
 
-    // 2. Download video as mp4 into backend/uploads
-    await execFileAsync('yt-dlp', [
-      '-f', 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
-      '--merge-output-format', 'mp4',
-      '--no-playlist',
-      '-o', videoPath,
-      cleanUrl,
-    ], { maxBuffer: 20 * 1024 * 1024 });
-
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
     const video = await createVideo({
       title,
       category: String(category || 'YouTube').trim(),
       language: String(language || 'English').trim(),
-      durationSec,
+      durationSec: 60, // Placeholder since oEmbed does not return duration
       thumbnailUrl,
-      videoKey: `${baseUrl}/uploads/${videoFileName}`,
+      videoKey: `https://www.youtube.com/embed/${videoId}`,
     });
 
     res.status(201).json(video);
