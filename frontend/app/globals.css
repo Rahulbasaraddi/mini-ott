@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+html,
+body {
+  background-color: #0f0f0f;
+  color: #ffffff;
+}
+
+html.light,
+html.light body {
+  background-color: #f9fafb;
+  color: #111827;
+}
+
+/* Keep headings readable on light background */
+html.light main h1,
+html.light main h2,
+html.light main h3 {
+  color: #111827;
+}
+
+/* Make inputs (like Write a comment...) light & readable in light mode */
+html.light main input,
+html.light main textarea,
+html.light main select {
+  background-color: #ffffff !important;
+  border-color: #d4d4d8 !important;
+  color: #111827 !important;
+}
+
+html.light main input::placeholder,
+html.light main textarea::placeholder {
+  color: #6b7280 !important;
+}
+
+/* Keep white text inside dark video cards, duration badges, buttons, and thumbnails */
+html.light main .bg-black,
+html.light main .bg-black\/70,
+html.light main .bg-black\/80,
+html.light main .bg-zinc-900,
+html.light main .bg-zinc-800,
+html.light main .bg-red-600,
+html.light main .bg-red-700,
+html.light main [class*="bg-emerald-"],
+html.light main [class*="bg-purple-"],
+html.light main [class*="bg-amber-"],
+html.light main [class*="bg-blue-"],
+html.light main [class*="bg-green-"],
+html.light main [class*="bg-indigo-"] {
+  color: #ffffff;
+}

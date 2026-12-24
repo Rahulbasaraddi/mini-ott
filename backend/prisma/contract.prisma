@@ -1,0 +1,112 @@
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           Int            @id @default(autoincrement())
+  email        String         @unique
+  passwordHash String
+  role         Role           @default(USER)
+  createdAt    DateTime       @default(now())
+  videos       Video[]        @relation("UploadedVideos")
+  playlists    UserPlaylist[]
+  comments     VideoComment[]
+  likes        VideoLike[]
+  progress     WatchProgress[]
+  watchlist    Watchlist[]
+}
+
+model Video {
+  id            Int            @id @default(autoincrement())
+  title         String
+  category      String
+  language      String
+  durationSec   Int
+  thumbnailUrl  String?
+  videoKey      String?
+  uploadedById  Int?
+  uploadedBy    User?          @relation("UploadedVideos", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+  playlistItems PlaylistItem[]
+  comments      VideoComment[]
+  likes         VideoLike[]
+  progress      WatchProgress[]
+  watchlist     Watchlist[]
+
+  @@index([uploadedById])
+}
+
+model UserPlaylist {
+  id        Int            @id @default(autoincrement())
+  userId    Int
+  name      String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     PlaylistItem[]
+
+  @@index([userId])
+  @@index([userId, createdAt])
+}
+
+model PlaylistItem {
+  playlistId Int
+  videoId    Int
+  playlist   UserPlaylist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  video      Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([playlistId, videoId])
+  @@index([playlistId])
+  @@index([videoId])
+}
+
+model VideoComment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  videoId   Int
+  body      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([videoId])
+  @@index([videoId, createdAt])
+}
+
+model VideoLike {
+  userId  Int
+  videoId Int
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video   Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([userId])
+  @@index([videoId])
+}
+
+model WatchProgress {
+  userId      Int
+  videoId     Int
+  progressSec Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video       Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([userId])
+  @@index([videoId])
+}
+
+model Watchlist {
+  userId    Int
+  videoId   Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@index([userId])
+  @@index([videoId])
+}
