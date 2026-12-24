@@ -65,7 +65,7 @@ export default function WatchlistPage() {
                   {item.title}
                 </Link>
                 <p className="text-xs text-zinc-400">
-                  {item.category} · {item.language} · {formatDuration(item.durationSec)}
+                  {item.category} · {item.language} ·{formatDuration(item.durationSec ?? 0)}
                 </p>
               </div>
               <button
