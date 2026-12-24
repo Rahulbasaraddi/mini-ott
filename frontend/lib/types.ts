@@ -2,6 +2,7 @@ export interface User {
   id: number;
   name?: string | null;
   email: string;
+  role?: string;
 }
 
 export interface Video {

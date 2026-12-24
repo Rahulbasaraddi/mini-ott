@@ -1,175 +1,163 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { User } from "@/lib/types";
 
-const ADMIN_EMAIL = "rahulraddibasaraddi@gmail.com";
-
-export function Navbar() {
-  const router = useRouter();
+export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [search, setSearch] = useState("");
+  const [light, setLight] = useState(false);
 
   useEffect(() => {
-    const loadUser = () => {
-      try {
-        const stored = localStorage.getItem("user");
-        setUser(stored ? JSON.parse(stored) : null);
-      } catch {
-        setUser(null);
-      }
-    };
+    try {
+      const stored = localStorage.getItem("user");
+      if (stored) setUser(JSON.parse(stored));
+    } catch {
+      // ignore invalid localStorage
+    }
+  }, [pathname]);
 
-    loadUser();
-    window.addEventListener("user-changed", loadUser);
-    window.addEventListener("storage", loadUser);
-
-    const savedTheme = localStorage.getItem("theme") as "dark" | "light" | null;
-    const initial = savedTheme === "light" ? "light" : "dark";
-    setTheme(initial);
-    document.documentElement.classList.toggle("light", initial === "light");
-
-    return () => {
-      window.removeEventListener("user-changed", loadUser);
-      window.removeEventListener("storage", loadUser);
-    };
-  }, []);
-
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    localStorage.setItem("theme", next);
-    document.documentElement.classList.toggle("light", next === "light");
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = search.trim();
+    router.push(q ? `/?q=${encodeURIComponent(q)}` : "/");
   }
 
-  function handleLogout() {
+  function handleSignOut() {
+    localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
-    window.dispatchEvent(new Event("user-changed"));
     router.push("/login");
   }
 
-  const displayName = user?.name || user?.email?.split("@")[0];
-  const isLight = theme === "light";
-  const isAdmin = user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  function toggleTheme() {
+    setLight((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("light", next);
+      return next;
+    });
+  }
 
-  const navLinkClass = (href: string) => {
-    const active = pathname === href;
-    if (active) {
-      return isLight
-        ? "block rounded-lg bg-zinc-200 px-3 py-2 text-sm font-medium text-zinc-900"
-        : "block rounded-lg bg-zinc-800 px-3 py-2 text-sm font-medium text-white";
-    }
-    return isLight
-      ? "block rounded-lg px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-200/70"
-      : "block rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800/70";
-  };
+  const navItems = [
+    { href: "/", label: "Home", icon: "🏠" },
+    { href: "/watchlist", label: "Watchlist", icon: "🔖" },
+    { href: "/history", label: "History", icon: "🕒" },
+    ...(user?.role === "ADMIN"
+      ? [{ href: "/admin", label: "Admin", icon: "⚙️" }]
+      : []),
+  ];
 
   return (
     <>
-      <header
-        className={`fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-4 border-b px-4 ${
-          isLight
-            ? "border-zinc-200 bg-white text-zinc-900"
-            : "border-zinc-800 bg-[#0f0f0f] text-white"
-        }`}
-      >
-        <Link href="/" className="shrink-0 font-bold">
-          <span className="rounded bg-red-600 px-2 py-0.5 text-white">▶</span> Mini-OTT
-        </Link>
+      {/* Top Header */}
+      <header className="fixed top-0 left-0 right-0 z-40 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 md:h-16 md:flex-nowrap md:py-0">
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2 font-bold text-white">
+            <span className="flex h-7 w-9 items-center justify-center rounded bg-red-600 text-xs">
+              ▶
+            </span>
+            <span className="text-base">Mini-OTT</span>
+          </Link>
 
-        <form action="/" className="mx-auto flex w-full max-w-xl">
-          <input
-            name="q"
-            placeholder="Search"
-            suppressHydrationWarning
-            className={`w-full min-w-0 rounded-l-full border px-4 py-1.5 text-sm outline-none ${
-              isLight
-                ? "border-zinc-300 bg-zinc-50 text-zinc-900 placeholder:text-zinc-500"
-                : "border-zinc-700 bg-[#121212] text-white placeholder:text-zinc-400"
-            }`}
-          />
-          <button
-            suppressHydrationWarning
-            className={`rounded-r-full border border-l-0 px-5 text-sm font-medium ${
-              isLight
-                ? "border-zinc-300 bg-zinc-200 text-zinc-900 hover:bg-zinc-300"
-                : "border-zinc-700 bg-zinc-800 text-white hover:bg-zinc-700"
-            }`}
+          {/* Search bar: full width on mobile row 2, centered on desktop */}
+          <form
+            onSubmit={handleSearch}
+            className="order-3 flex w-full gap-2 md:order-2 md:max-w-md md:flex-1"
           >
-            Search
-          </button>
-        </form>
-
-        <div className="flex shrink-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            suppressHydrationWarning
-            className={`rounded-full border px-3 py-1 text-xs font-medium ${
-              isLight
-                ? "border-zinc-300 bg-zinc-100 text-zinc-900 hover:bg-zinc-200"
-                : "border-zinc-700 bg-zinc-800 text-white hover:bg-zinc-700"
-            }`}
-          >
-            {isLight ? "🌙 Dark" : "☀️ Light"}
-          </button>
-
-          {user ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">{displayName}</span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
-                  isLight
-                    ? "bg-zinc-200 text-zinc-900 hover:bg-zinc-300"
-                    : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
-                }`}
-              >
-                Sign out
-              </button>
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="text-sm font-medium text-sky-500 hover:underline"
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search videos..."
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-white placeholder-zinc-400 focus:border-red-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700"
             >
-              Sign in
-            </Link>
-          )}
+              Search
+            </button>
+          </form>
+
+          {/* Right actions */}
+          <div className="order-2 flex items-center gap-2 md:order-3">
+            <button
+              onClick={toggleTheme}
+              className="rounded-lg border border-zinc-700 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+            >
+              {light ? "🌙 Dark" : "☀️ Light"}
+            </button>
+
+            {user ? (
+              <div className="flex items-center gap-2">
+                <span className="hidden text-sm text-zinc-300 sm:inline">
+                  {user.name || user.email}
+                </span>
+                <button
+                  onClick={handleSignOut}
+                  className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+              >
+                Sign in
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 
-      <aside
-        className={`fixed bottom-0 left-0 top-14 z-40 hidden w-52 border-r p-3 md:block ${
-          isLight
-            ? "border-zinc-200 bg-zinc-50 text-zinc-900"
-            : "border-zinc-800 bg-[#0f0f0f] text-white"
-        }`}
-      >
+      {/* Desktop Left Sidebar */}
+      <aside className="fixed top-16 left-0 bottom-0 z-30 hidden w-52 border-r border-zinc-800 bg-zinc-950 p-3 md:block">
         <nav className="space-y-1">
-          <Link href="/" className={navLinkClass("/")}>
-            Home
-          </Link>
-          <Link href="/watchlist" className={navLinkClass("/watchlist")}>
-            Watchlist
-          </Link>
-          <Link href="/history" className={navLinkClass("/history")}>
-            History
-          </Link>
-          {isAdmin && (
-            <Link href="/admin" className={navLinkClass("/admin")}>
-              Admin
-            </Link>
-          )}
+          {navItems.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  active
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                }`}
+              >
+                <span>{item.icon}</span>
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
       </aside>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-zinc-800 bg-zinc-950/95 py-2 backdrop-blur md:hidden">
+        {navItems.map((item) => {
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-xs font-medium transition ${
+                active ? "text-red-500" : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              <span className="text-base">{item.icon}</span>
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </>
   );
 }
-
-export default Navbar;
