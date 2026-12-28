@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addToWatchlist,
   getComments,
@@ -16,10 +16,38 @@ import {
 } from "@/lib/api";
 import type { User, Video, VideoComment } from "@/lib/types";
 
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        element: HTMLElement | string,
+        options: {
+          videoId: string;
+          playerVars?: Record<string, string | number>;
+          events?: {
+            onReady?: (event: { target: YTPlayer }) => void;
+          };
+        }
+      ) => YTPlayer;
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+interface YTPlayer {
+  getCurrentTime: () => number;
+  destroy: () => void;
+}
+
 function formatDuration(sec: number) {
   const mins = Math.floor(sec / 60);
   const rem = Math.floor(sec % 60);
   return `${mins}:${String(rem).padStart(2, "0")}`;
+}
+
+function extractYouTubeId(url: string): string | null {
+  const match = url.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
 }
 
 export default function WatchPage() {
@@ -36,6 +64,9 @@ export default function WatchPage() {
   const [commentBody, setCommentBody] = useState("");
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<string | null>(null);
+
+  const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayer | null>(null);
 
   useEffect(() => {
     try {
@@ -84,6 +115,67 @@ export default function WatchPage() {
       .catch(() => {});
   }, [user, videoId]);
 
+  // Track real playback time for YouTube embeds using the IFrame API
+  useEffect(() => {
+    if (!video?.videoKey) return;
+    const ytId = extractYouTubeId(video.videoKey);
+    if (!ytId || !ytContainerRef.current) return;
+
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let cancelled = false;
+
+    const initPlayer = () => {
+      if (cancelled || !ytContainerRef.current || !window.YT?.Player) return;
+      if (ytPlayerRef.current) {
+        ytPlayerRef.current.destroy();
+        ytPlayerRef.current = null;
+      }
+
+      ytPlayerRef.current = new window.YT.Player(ytContainerRef.current, {
+        videoId: ytId,
+        playerVars: {
+          rel: 0,
+          modestbranding: 1,
+        },
+        events: {
+          onReady: (event) => {
+            interval = setInterval(() => {
+              const t = Math.floor(event.target.getCurrentTime?.() ?? 0);
+              if (t > 0) setProgressSec(t);
+            }, 1000);
+          },
+        },
+      });
+    };
+
+    if (window.YT?.Player) {
+      initPlayer();
+    } else {
+      const existingScript = document.querySelector(
+        'script[src="https://www.youtube.com/iframe_api"]'
+      );
+      if (!existingScript) {
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.body.appendChild(tag);
+      }
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        initPlayer();
+      };
+    }
+
+    return () => {
+      cancelled = true;
+      if (interval) clearInterval(interval);
+      if (ytPlayerRef.current) {
+        ytPlayerRef.current.destroy();
+        ytPlayerRef.current = null;
+      }
+    };
+  }, [video?.videoKey]);
+
   async function handleLike() {
     if (!user) {
       setStatus("Sign in first to like this video.");
@@ -108,8 +200,11 @@ export default function WatchPage() {
       setStatus("Sign in first to save progress.");
       return;
     }
-    await savePlaybackProgress(user.id, videoId, progressSec);
-    setStatus(`Saved playback at ${formatDuration(progressSec)}.`);
+    const liveSec = Math.floor(ytPlayerRef.current?.getCurrentTime?.() ?? 0);
+    const toSave = liveSec > 0 ? liveSec : progressSec > 0 ? progressSec : 1;
+    setProgressSec(toSave);
+    await savePlaybackProgress(user.id, videoId, toSave);
+    setStatus(`Saved playback at ${formatDuration(toSave)}.`);
   }
 
   async function handlePostComment(e: React.FormEvent) {
@@ -141,18 +236,16 @@ export default function WatchPage() {
     );
   }
 
+  const isYouTubeEmbed = video.videoKey?.includes("youtube.com/embed/");
+
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-6 text-white lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         {video.videoKey ? (
-          video.videoKey.includes("youtube.com/embed/") ? (
-            <iframe
-              src={video.videoKey}
-              title={video.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="aspect-video w-full rounded-xl border-0 bg-black"
-            />
+          isYouTubeEmbed ? (
+            <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+              <div ref={ytContainerRef} className="h-full w-full" />
+            </div>
           ) : (
             <video
               src={video.videoKey}
