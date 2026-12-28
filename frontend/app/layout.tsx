@@ -28,9 +28,10 @@ export default function RootLayout({
       <body className="min-h-screen bg-zinc-950 text-white antialiased">
         <Navbar />
         {/* md:pl-52 leaves room for the fixed desktop sidebar; pb-20 leaves room for the mobile bottom bar */}
-        <main className="min-h-screen pt-28 pb-20 md:pt-16 md:pb-6 md:pl-52">
-          {children}
-        </main>
+        <main className="min-h-screen px-4 pt-28 pb-20 md:pt-20 md:pb-6 md:pl-56 md:pr-6">
+  {children}
+</main>
+
       </body>
     </html>
   );
