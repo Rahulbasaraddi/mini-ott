@@ -1,8 +1,26 @@
 import { Router } from 'express';
-import { getPlaybackProgress, upsertPlaybackProgress } from '../services/playback.service';
+import {
+  getPlaybackHistory,
+  getPlaybackProgress,
+  upsertPlaybackProgress,
+} from '../services/playback.service';
 import { parsePositiveInt, parseProgressSeconds } from '../validators/video.validator';
 
 export const playbackRouter = Router();
+
+playbackRouter.get('/:userId', async (req, res, next) => {
+  try {
+    const userId = parsePositiveInt(req.params.userId, 'userId');
+    const items = await getPlaybackHistory(userId);
+    res.json({ items });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('positive integer')) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
 
 playbackRouter.get('/:userId/:videoId', async (req, res, next) => {
   try {

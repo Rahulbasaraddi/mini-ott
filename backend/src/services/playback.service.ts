@@ -1,5 +1,20 @@
 import { pool } from '../db';
 
+export async function getPlaybackHistory(userId: number) {
+  const res = await pool.query(
+    `
+    SELECT wp."videoId", wp."progressSec", wp."updatedAt",
+           v."id", v."title", v."thumbnailUrl", v."category", v."language", v."durationSec"
+    FROM "public"."WatchProgress" wp
+    JOIN "public"."Video" v ON v."id" = wp."videoId"
+    WHERE wp."userId" = $1
+    ORDER BY wp."updatedAt" DESC
+    `,
+    [userId]
+  );
+  return res.rows;
+}
+
 export async function getPlaybackProgress(userId: number, videoId: number) {
   const res = await pool.query(
     `
