@@ -16,7 +16,8 @@ export function Feed({ q = "", history = false }: { q?: string; history?: boolea
       try {
         const { items } = await getVideos({ q });
         setVideos(items);
-        const user = JSON.parse(localStorage.getItem("mini_ott_user") || "null");
+        const user = JSON.parse(localStorage.getItem("user") || "null");
+
         if (user) {
           const pairs = await Promise.all(items.map(async (v) => [v.id, (await getPlaybackProgress(user.id, v.id)).progressSec]));
           setProgress(Object.fromEntries(pairs));
