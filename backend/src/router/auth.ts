@@ -33,7 +33,8 @@ authRouter.post('/register', async (req, res, next) => {
       `
       INSERT INTO "public"."User" ("name", "email", "passwordHash")
       VALUES ($1, $2, $3)
-      RETURNING "id", "name", "email"
+     RETURNING "id", "name", "email", "role"
+
       `,
       [cleanName, cleanEmail, passwordHash]
     );
@@ -58,9 +59,8 @@ authRouter.post('/login', async (req, res, next) => {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const result = await pool.query(
-      `
-      SELECT "id", "name", "email", "passwordHash"
+    const result = await pool.query(`
+      SELECT "id", "name", "email", "passwordHash", "role"
       FROM "public"."User"
       WHERE "email" = $1
       LIMIT 1
@@ -74,13 +74,15 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
 
-    res.json({
+        res.json({
       user: {
         id: row.id,
         name: row.name,
         email: row.email,
+        role: row.role,
       },
     });
+
   } catch (err) {
     next(err);
   }
